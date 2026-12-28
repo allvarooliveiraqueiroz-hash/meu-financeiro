@@ -1355,7 +1355,7 @@ function blocoFatura(ym, c) {
   var pode = st.resta > 0;
   return '<div class="row-item"><div class="bar" style="background:' + ((CORES_CARTAO[c.cor] || CORES_CARTAO.violeta)[1]) + ';"></div><div class="body">' +
     '<div class="line1"><div style="min-width:0;"><div class="nm">Fatura de ' + nomeMes(ym) + ' · ' + esc(nomeCartaoCurto(c)) + '</div>' +
-      '<div class="meta">Total ' + brl(st.total) + (st.pago > 0 ? ' · pago ' + brl(st.pago) : '') + (c.venc ? ' · vence dia ' + c.venc : '') + '</div></div>' +
+      '<div class="meta">Total ' + brl(st.total) + (st.pago > 0 ? ' · pago ' + brl(st.pago) : '') + (c.venc ? ' · vence ' + dataCurta(vencimentoDaFatura(ym, c)) : '') + '</div></div>' +
       '<div class="val" style="color:' + (pode ? '#be123c' : '#047857') + ';">' + brl(pode ? st.resta : st.total) + '</div></div>' +
     '<div class="tags">' + seloFatura(st) + '</div>' +
     (pode ? '<div class="acts"><button type="button" class="btn btn-sm btn-violet" data-acao="pagarFatura" data-id="' + c.id + '|' + ym + '">💸 Pagar fatura</button></div>' : '') +
@@ -1868,28 +1868,39 @@ function telaInicio() {
 }
 
 /* ---------- avisos do topo: vencimento da fatura, fixos lancados, instalar app ---------- */
-function diasAteVencer(c) {
+/* A fatura das compras de um mes vence no mes SEGUINTE, no dia de vencimento do cartao.
+   Ex.: compras de dezembro, vencimento dia 14 -> paga em 14/jan. */
+function vencimentoDaFatura(ymFatura, c) {
   if (!c || !c.venc) return null;
-  var m = mesAtual();
-  var dia = Math.min(c.venc, diasNoMes(m));
-  var hoje = parseInt(hojeISO().slice(8, 10), 10);
-  return dia - hoje;
+  var mv = addMeses(ymFatura, 1);
+  return mv + '-' + String(Math.min(c.venc, diasNoMes(mv))).padStart(2, '0');
 }
+function diasEntre(isoA, isoB) {
+  var a = isoA.split('-'), b = isoB.split('-');
+  var da = Date.UTC(+a[0], +a[1] - 1, +a[2]), db = Date.UTC(+b[0], +b[1] - 1, +b[2]);
+  return Math.round((db - da) / 86400000);
+}
+function dataCurta(iso) { var p = iso.split('-'); return p[2] + '/' + p[1]; }
 function avisosVencimento() {
   var out = [];
+  var hoje = hojeISO();
   var m = mesAtual();
   cartoes().forEach(function (c) {
-    var d = diasAteVencer(c);
-    if (d === null) return;
-    var st = statusFatura(m, c.id);
-    if (st.resta <= 0) return;
-    if (d > 5) return;
-    var quando = d < 0 ? 'venceu há ' + (-d) + (d === -1 ? ' dia' : ' dias') : d === 0 ? 'vence <b style="display:inline">hoje</b>' : d === 1 ? 'vence amanhã' : 'vence em ' + d + ' dias';
-    out.push({ urg: d <= 1, html:
-      '<div class="aviso' + (d <= 1 ? '' : ' amb') + '"><div class="ai">' + (d < 0 ? '🚨' : d <= 1 ? '⏰' : '🔔') + '</div>' +
-      '<div class="at"><b>Fatura do ' + esc(nomeCartaoCurto(c)) + ' ' + quando.replace(/<b[^>]*>|<\/b>/g, '') + '</b>' +
-      '<small>Dia ' + Math.min(c.venc, diasNoMes(m)) + ' · falta pagar ' + brl(st.resta) + '</small></div>' +
-      '<div class="aa"><button type="button" class="btn btn-sm btn-violet" data-acao="pagarFatura" data-id="' + c.id + '|' + m + '">💸 Pagar</button></div></div>' });
+    if (!c.venc) return;
+    // fatura do mes passado (vence este mes) e a deste mes (vence no proximo)
+    [addMeses(m, -1), m].forEach(function (ymF) {
+      var st = statusFatura(ymF, c.id);
+      if (st.resta <= 0) return;
+      var venc = vencimentoDaFatura(ymF, c);
+      var d = diasEntre(hoje, venc);
+      if (d > 5) return;
+      var quando = d < 0 ? 'venceu há ' + (-d) + (d === -1 ? ' dia' : ' dias') : d === 0 ? 'vence hoje' : d === 1 ? 'vence amanhã' : 'vence em ' + d + ' dias';
+      out.push({ urg: d <= 1, html:
+        '<div class="aviso' + (d <= 1 ? '' : ' amb') + '"><div class="ai">' + (d < 0 ? '🚨' : d <= 1 ? '⏰' : '🔔') + '</div>' +
+        '<div class="at"><b>Fatura de ' + nomeMes(ymF) + ' do ' + esc(nomeCartaoCurto(c)) + ' ' + quando + '</b>' +
+        '<small>Vencimento ' + dataCurta(venc) + ' · falta pagar ' + brl(st.resta) + '</small></div>' +
+        '<div class="aa"><button type="button" class="btn btn-sm btn-violet" data-acao="pagarFatura" data-id="' + c.id + '|' + ymF + '">💸 Pagar</button></div></div>' });
+    });
   });
   return out;
 }
@@ -3861,7 +3872,7 @@ function abrirCartaoCadastro(id) {
       '<label class="field" style="margin:0;">Limite (R$)<input id="cc-limite" type="text" inputmode="decimal" placeholder="0,00" value="' + (c.limite || '') + '"></label>' +
       '<label class="field" style="margin:0;">Dia do vencimento<input id="cc-venc" type="number" inputmode="numeric" min="1" max="31" placeholder="Ex.: 10" value="' + (c.venc || '') + '"></label>' +
     '</div>' +
-    '<p style="font-size:11.5px;color:#64748b;margin:-4px 0 0;">Com o dia do vencimento, o app avisa uns dias antes de a fatura vencer.</p>' +
+    '<p style="font-size:11.5px;color:#64748b;margin:-4px 0 0;">As compras de um mês são pagas no mês seguinte, nesse dia. Ex.: compras de dezembro, vencimento dia 14 → paga em 14/jan. O app avisa 5 dias antes.</p>' +
     '<div class="field" style="margin:0;">Cor do cartão<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">' + cores + '</div></div>';
 
   window.__corCartao = c.cor || 'violeta';
