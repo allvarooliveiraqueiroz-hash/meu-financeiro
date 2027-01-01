@@ -1,5 +1,5 @@
 /* Meu Financeiro: guarda o app para abrir sem internet. Os dados vão direto ao Supabase (não passam por aqui). */
-var CACHE = 'mf-v9-2b';
+var CACHE = 'mf-v9-3';
 var ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));

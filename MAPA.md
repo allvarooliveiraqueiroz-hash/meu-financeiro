@@ -30,7 +30,8 @@ Tudo abaixo fica no `index.html`. Procure o nome com Ctrl+F.
 | Contas do mês (entrou, saiu, saldo, Pix) | `totaisDoPeriodo` |
 | Vale-alimentação (acumulativo) | `resumoVale` |
 | Fatura, parcelas, pagamento | `cartaoDoMes`, `statusFatura`, `abrirPagarFatura` |
-| Vencimento da fatura (mês seguinte) | `vencimentoDaFatura`, `avisosVencimento` |
+| Ciclo da fatura (dia 15 ao 14) | `mesFaturaDaCompra` (em que fatura a compra cai) |
+| Vencimento e aviso da fatura | `vencimentoDaFatura`, `periodoFatura`, `avisosVencimento` |
 | Avisos do topo do Início | `avisosInicio` |
 | Alertas inteligentes | `gerarInsights` |
 | Gráfico mês a mês | `cardEvolucao` |
